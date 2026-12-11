@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="en">
 <head>
@@ -99,7 +100,7 @@
 
   <div class="bottom">
     <span>Pacific time · America/Los_Angeles</span>
-    <span>Night display: 21:30–06:30</span>
+    <span>Night display: 21:30–06:00 · 30s keyboard inactivity</span>
   </div>
 </div>
 
@@ -108,13 +109,14 @@
 <script>
 /* EASY SETTINGS */
 const SETTINGS = {
-  nightStart: "21:30",       // 9:30 PM local time
-  nightEnd: "06:30",         // 6:30 AM local time
+  nightStart: "21:30",
+  nightEnd: "06:00",
+  nightIdleSeconds: 30,
   launchRefreshMinutes: 15,
   use24HourClock: false
 };
 
-/* Launch Library 2 public API. Browser access may depend on API CORS policy/network. */
+/* Launch Library 2 public API */
 const LAUNCH_API =
   "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=100&mode=detailed&ordering=net&location__ids=11&hide_recent_previous=true";
 
@@ -135,25 +137,59 @@ function parseClock(value) {
   const [h,m] = value.split(":").map(Number);
   return h * 60 + m;
 }
+
 function isNight(now) {
   const local = new Intl.DateTimeFormat("en-US", {
     hour:"2-digit", minute:"2-digit", hourCycle:"h23",
     timeZone:"America/Los_Angeles"
   }).format(now);
+
   const [h,m] = local.split(":").map(Number);
   const current = h * 60 + m;
   const start = parseClock(SETTINGS.nightStart);
   const end = parseClock(SETTINGS.nightEnd);
-  return start > end ? (current >= start || current < end) : (current >= start && current < end);
+
+  return start > end
+    ? (current >= start || current < end)
+    : (current >= start && current < end);
 }
+
+let lastKeyboardInput = Date.now();
+let wasNight = false;
+
 function updateClock() {
   const now = new Date();
   const value = timeFormatter.format(now);
+  const nightNow = isNight(now);
+
+  // Begin the inactivity countdown when nighttime starts.
+  if (nightNow && !wasNight) {
+    lastKeyboardInput = Date.now();
+  }
+
+  wasNight = nightNow;
+
   document.getElementById("clock").textContent = value;
   document.getElementById("nightClock").textContent = value;
-  document.getElementById("date").textContent = dateFormatter.format(now).toUpperCase();
-  document.body.classList.toggle("night", isNight(now));
+  document.getElementById("date").textContent =
+    dateFormatter.format(now).toUpperCase();
+
+  const idleForMs = Date.now() - lastKeyboardInput;
+  const screensaverActive =
+    nightNow && idleForMs >= SETTINGS.nightIdleSeconds * 1000;
+
+  document.body.classList.toggle("night", screensaverActive);
 }
+
+// Keyboard input wakes the dashboard at night and resets the timer.
+// During daytime, inactivity has no effect.
+document.addEventListener("keydown", () => {
+  if (isNight(new Date())) {
+    lastKeyboardInput = Date.now();
+    document.body.classList.remove("night");
+  }
+});
+
 function locationText(launch) {
   return [
     launch.pad?.location?.name,
@@ -161,6 +197,7 @@ function locationText(launch) {
     launch.pad?.location?.country?.name
   ].filter(Boolean).join(", ");
 }
+
 function isVandenberg(launch) {
   const text = [
     launch.pad?.location?.name,
@@ -168,70 +205,117 @@ function isVandenberg(launch) {
     launch.pad?.description,
     launch.pad?.location?.description
   ].filter(Boolean).join(" ").toLowerCase();
+
   return text.includes("vandenberg");
 }
+
 function setNoData(message) {
-  document.getElementById("mission").textContent = "Launch data unavailable";
-  document.getElementById("vehicle").textContent = "The live schedule could not be loaded.";
+  document.getElementById("mission").textContent =
+    "Launch data unavailable";
+  document.getElementById("vehicle").textContent =
+    "The live schedule could not be loaded.";
   document.getElementById("launchDate").textContent = "—";
   document.getElementById("countdown").textContent = "COUNTDOWN —";
   document.getElementById("launchStatus").textContent = message;
   document.getElementById("launchBadge").textContent = "FEED OFFLINE";
 }
+
 function renderLaunch(launch) {
   const date = new Date(launch.net);
-  document.getElementById("mission").textContent = launch.name || "Mission name unavailable";
+
+  document.getElementById("mission").textContent =
+    launch.name || "Mission name unavailable";
+
   document.getElementById("vehicle").textContent =
-    launch.rocket?.configuration?.full_name || "Launch vehicle information unavailable";
+    launch.rocket?.configuration?.full_name ||
+    "Launch vehicle information unavailable";
+
   document.getElementById("launchDate").textContent =
-    Number.isNaN(date.getTime()) ? "Time not announced" : launchFormatter.format(date) + " Pacific";
+    Number.isNaN(date.getTime())
+      ? "Time not announced"
+      : launchFormatter.format(date) + " Pacific";
+
   const status = launch.status?.name || "Status unavailable";
+
   document.getElementById("launchStatus").textContent =
-    "Status: " + status + " · " + (locationText(launch) || "Vandenberg Space Force Base");
-  document.getElementById("launchBadge").textContent = status.toUpperCase();
+    "Status: " + status + " · " +
+    (locationText(launch) || "Vandenberg Space Force Base");
+
+  document.getElementById("launchBadge").textContent =
+    status.toUpperCase();
+
   document.getElementById("updated").textContent = "Updated " +
-    new Intl.DateTimeFormat("en-US", {hour:"numeric",minute:"2-digit",timeZone:"America/Los_Angeles"}).format(new Date());
+    new Intl.DateTimeFormat("en-US", {
+      hour:"numeric", minute:"2-digit",
+      timeZone:"America/Los_Angeles"
+    }).format(new Date());
+
   window.currentLaunchDate = date;
   updateCountdown();
 }
+
 function updateCountdown() {
   const out = document.getElementById("countdown");
-  if (!window.currentLaunchDate || Number.isNaN(window.currentLaunchDate.getTime())) {
-    out.textContent = "COUNTDOWN —"; return;
+
+  if (!window.currentLaunchDate ||
+      Number.isNaN(window.currentLaunchDate.getTime())) {
+    out.textContent = "COUNTDOWN —";
+    return;
   }
+
   const ms = window.currentLaunchDate - new Date();
-  if (ms <= 0) { out.textContent = "LAUNCH WINDOW REACHED"; return; }
+
+  if (ms <= 0) {
+    out.textContent = "LAUNCH WINDOW REACHED";
+    return;
+  }
+
   const total = Math.floor(ms / 1000);
   const days = Math.floor(total / 86400);
   const hours = Math.floor((total % 86400) / 3600);
   const mins = Math.floor((total % 3600) / 60);
   const secs = total % 60;
+
   out.textContent = "T− " + (days ? days + "D " : "") +
     String(hours).padStart(2,"0") + ":" +
-    String(mins).padStart(2,"0") + ":" + String(secs).padStart(2,"0");
+    String(mins).padStart(2,"0") + ":" +
+    String(secs).padStart(2,"0");
 }
+
 async function loadLaunch() {
   try {
-    const response = await fetch(LAUNCH_API, {cache:"no-store"});
-    if (!response.ok) throw new Error("Schedule service returned HTTP " + response.status);
+    const response = await fetch(LAUNCH_API, {
+      cache:"no-store"
+    });
+
+    if (!response.ok) {
+      throw new Error("Schedule service returned HTTP " + response.status);
+    }
+
     const data = await response.json();
+
     const launches = (data.results || [])
       .filter(isVandenberg)
       .filter(item => item.net && new Date(item.net) > new Date())
       .sort((a,b) => new Date(a.net) - new Date(b.net));
+
     if (!launches.length) {
       setNoData("No future Vandenberg launch with a published date was found.");
       return;
     }
+
     renderLaunch(launches[0]);
+
   } catch (error) {
     setNoData("Could not reach the live launch feed. Check the network or API availability.");
     document.getElementById("updated").textContent = "Last attempt failed";
     console.warn("Launch schedule error:", error);
   }
 }
+
 updateClock();
 loadLaunch();
+
 setInterval(updateClock, 1000);
 setInterval(updateCountdown, 1000);
 setInterval(loadLaunch, SETTINGS.launchRefreshMinutes * 60 * 1000);
