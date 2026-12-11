@@ -77,6 +77,62 @@ body {
   padding:clamp(12px,2.5vh,28px) 0;
 }
 
+.clock-layout {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:clamp(14px,3vw,34px);
+}
+
+.clock-primary {
+  flex:1 1 auto;
+  min-width:0;
+}
+
+.weather-mini {
+  flex:0 0 clamp(165px,23vw,245px);
+  padding:clamp(12px,1.8vw,19px);
+  border:1px solid var(--line);
+  border-radius:16px;
+  background:linear-gradient(145deg,var(--panel),var(--panel2));
+  min-width:0;
+}
+
+.weather-mini-label {
+  color:var(--muted);
+  font-size:10px;
+  letter-spacing:.14em;
+  font-weight:800;
+}
+
+.weather-mini-main {
+  display:flex;
+  align-items:baseline;
+  gap:9px;
+  margin-top:5px;
+}
+
+#miniTemperature {
+  font-size:clamp(30px,4.2vw,48px);
+  line-height:1;
+  font-weight:250;
+  letter-spacing:-.06em;
+  font-variant-numeric:tabular-nums;
+}
+
+#miniCondition {
+  color:#c5d4e5;
+  font-size:clamp(10px,1.15vw,13px);
+  line-height:1.25;
+}
+
+.weather-mini-meta {
+  color:var(--muted);
+  font-size:11px;
+  margin-top:8px;
+  line-height:1.45;
+}
+
 #clock {
   font-size:clamp(64px,13vw,150px);
   line-height:.95;
@@ -178,75 +234,55 @@ a {
 
 a:hover { text-decoration:underline; }
 
-/* WEATHER */
+/* LIVE SPACE VIDEO */
 
-.weather-panel {
+.stream-panel {
+  height:420px;
+  min-height:420px;
+  padding:clamp(12px,2vw,20px);
   display:flex;
   flex-direction:column;
-  gap:18px;
-}
-
-.weather-heading {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  gap:12px;
-}
-
-.weather-main {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:15px;
-}
-
-.weather-temp {
-  font-size:clamp(54px,10vw,90px);
-  font-weight:250;
-  letter-spacing:-.07em;
-  line-height:1;
-}
-
-.weather-condition {
-  font-size:clamp(16px,2vw,22px);
-  margin-top:8px;
-}
-
-.weather-location {
-  color:var(--muted);
-  font-size:12px;
-  margin-top:6px;
-}
-
-.weather-details {
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
   gap:10px;
 }
 
-.weather-detail {
+.stream-heading {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  flex:0 0 auto;
+}
+
+.stream-frame {
+  position:relative;
+  flex:1 1 auto;
+  min-height:0;
+  overflow:hidden;
   border:1px solid var(--line);
-  background:#0b1420;
   border-radius:12px;
-  padding:13px;
+  background:#000;
 }
 
-.weather-detail-label {
-  color:var(--muted);
-  font-size:10px;
-  letter-spacing:.12em;
-  text-transform:uppercase;
+.stream-frame iframe {
+  display:block;
+  width:100%;
+  height:100%;
+  border:0;
+  background:#000;
 }
 
-.weather-detail-value {
-  font-size:clamp(16px,2.5vw,24px);
-  margin-top:7px;
-  font-weight:550;
-}
-
-.weather-updated {
-  color:var(--muted);
+.stream-open {
+  position:absolute;
+  right:10px;
+  bottom:10px;
+  z-index:2;
+  padding:7px 10px;
+  border:1px solid #45617e;
+  border-radius:8px;
+  background:rgba(8,13,20,.88);
+  color:#c5e2ff;
   font-size:11px;
+  letter-spacing:.04em;
 }
 
 /* NIGHT DISPLAY */
@@ -319,10 +355,22 @@ body.launch-alert::before {
   .panel { border-radius:16px; }
 }
 
-@media (max-width:500px) {
-  .weather-details {
-    grid-template-columns:1fr 1fr;
+@media (max-width:600px) {
+  .clock-layout { gap:10px; }
+  .weather-mini { flex-basis:132px; padding:10px; }
+  #miniTemperature { font-size:30px; }
+  #miniCondition { font-size:10px; }
+  .weather-mini-meta { font-size:9px; }
+  .stream-panel {
+    height:clamp(300px,42vh,420px);
+    min-height:300px;
   }
+}
+
+@media (max-width:380px) {
+  .weather-mini { flex-basis:116px; }
+  .weather-mini-label { font-size:8px; }
+  #miniTemperature { font-size:26px; }
 }
 </style>
 </head>
@@ -340,8 +388,20 @@ body.launch-alert::before {
   </div>
 
   <section class="clock-block">
-    <div id="clock">--:--</div>
-    <div id="date">Loading local time</div>
+    <div class="clock-layout">
+      <div class="clock-primary">
+        <div id="clock">--:--</div>
+        <div id="date">Loading local time</div>
+      </div>
+      <aside class="weather-mini" aria-label="Current local weather">
+        <div class="weather-mini-label">BAKERSFIELD WEATHER</div>
+        <div class="weather-mini-main">
+          <div id="miniTemperature">--°</div>
+          <div id="miniCondition">Loading...</div>
+        </div>
+        <div class="weather-mini-meta" id="miniWeatherMeta">Feels like --° · Wind -- mph</div>
+      </aside>
+    </div>
   </section>
 
   <!-- LAUNCH PANEL -->
@@ -376,65 +436,25 @@ body.launch-alert::before {
     </div>
   </section>
 
-  <!-- WEATHER PANEL -->
+  <!-- LIVE SPACE VIDEO: replaces the weather panel without adding another section -->
 
-  <section class="panel weather-panel">
-
-    <div class="weather-heading">
-      <div class="section-label">LOCAL WEATHER</div>
-      <div class="tag" id="weatherBadge">WEATHER FEED</div>
+  <section class="panel stream-panel">
+    <div class="stream-heading">
+      <div class="section-label">LIVE FROM THE ISS // SENVISION SPACETV-1</div>
+      <div class="tag">LIVE EARTH VIEW</div>
     </div>
-
-    <div class="weather-main">
-      <div>
-        <div class="weather-temp" id="temperature">--°</div>
-        <div class="weather-condition" id="weatherCondition">
-          Loading conditions...
-        </div>
-        <div class="weather-location">
-          River Run RV Park · Bakersfield, CA
-        </div>
-      </div>
+    <div class="stream-frame">
+      <iframe
+        src="https://www.sen.com/live"
+        title="Sen SpaceTV-1 live view of Earth from the International Space Station"
+        allow="autoplay; fullscreen; picture-in-picture"
+        allowfullscreen
+        referrerpolicy="strict-origin-when-cross-origin">
+      </iframe>
+      <a class="stream-open" href="https://www.sen.com/live" target="_blank" rel="noopener">
+        OPEN SEN PLAYER ↗
+      </a>
     </div>
-
-    <div class="weather-details">
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Feels like</div>
-        <div class="weather-detail-value" id="feelsLike">--°</div>
-      </div>
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Today's high</div>
-        <div class="weather-detail-value" id="highTemp">--°</div>
-      </div>
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Today's low</div>
-        <div class="weather-detail-value" id="lowTemp">--°</div>
-      </div>
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Wind</div>
-        <div class="weather-detail-value" id="windSpeed">-- mph</div>
-      </div>
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Humidity</div>
-        <div class="weather-detail-value" id="humidity">--%</div>
-      </div>
-
-      <div class="weather-detail">
-        <div class="weather-detail-label">Rain chance</div>
-        <div class="weather-detail-value" id="rainChance">--%</div>
-      </div>
-
-    </div>
-
-    <div class="weather-updated" id="weatherUpdated">
-      Waiting for weather data
-    </div>
-
   </section>
 
   <div class="bottom">
@@ -822,69 +842,30 @@ function weatherDescription(code) {
 }
 
 function setWeatherError(message) {
-  document.getElementById("weatherCondition").textContent =
-    message;
-
-  document.getElementById("weatherBadge").textContent =
-    "FEED OFFLINE";
+  document.getElementById("miniCondition").textContent = message;
+  document.getElementById("miniWeatherMeta").textContent = "Weather feed unavailable";
 }
 
 async function loadWeather() {
   try {
-    const response = await fetch(WEATHER_API, {
-      cache:"no-store"
-    });
-
-    if (!response.ok) {
-      throw new Error("Weather service returned HTTP " + response.status);
-    }
+    const response = await fetch(WEATHER_API, { cache:"no-store" });
+    if (!response.ok) throw new Error("Weather service returned HTTP " + response.status);
 
     const data = await response.json();
-
     const current = data.current;
-    const daily = data.daily;
 
-    document.getElementById("temperature").textContent =
-      Math.round(current.temperature_2m) + "°";
+    const temperatureText = Math.round(current.temperature_2m) + "°";
+    const conditionText = weatherDescription(current.weather_code);
+    const feelsLikeText = Math.round(current.apparent_temperature) + "°";
+    const windText = Math.round(current.wind_speed_10m) + " mph";
 
-    document.getElementById("weatherCondition").textContent =
-      weatherDescription(current.weather_code);
-
-    document.getElementById("feelsLike").textContent =
-      Math.round(current.apparent_temperature) + "°";
-
-    document.getElementById("highTemp").textContent =
-      Math.round(daily.temperature_2m_max[0]) + "°";
-
-    document.getElementById("lowTemp").textContent =
-      Math.round(daily.temperature_2m_min[0]) + "°";
-
-    document.getElementById("windSpeed").textContent =
-      Math.round(current.wind_speed_10m) + " mph";
-
-    document.getElementById("humidity").textContent =
-      current.relative_humidity_2m + "%";
-
-    document.getElementById("rainChance").textContent =
-      (daily.precipitation_probability_max?.[0] ?? "--") + "%";
-
-    document.getElementById("weatherBadge").textContent =
-      "LIVE CONDITIONS";
-
-    document.getElementById("weatherUpdated").textContent =
-      "Updated " +
-      new Intl.DateTimeFormat("en-US", {
-        hour:"numeric",
-        minute:"2-digit",
-        timeZone:"America/Los_Angeles"
-      }).format(new Date());
+    document.getElementById("miniTemperature").textContent = temperatureText;
+    document.getElementById("miniCondition").textContent = conditionText;
+    document.getElementById("miniWeatherMeta").textContent =
+      "Feels like " + feelsLikeText + " · Wind " + windText;
 
   } catch (error) {
-    setWeatherError("Weather data unavailable");
-
-    document.getElementById("weatherUpdated").textContent =
-      "Could not connect to weather service";
-
+    setWeatherError("Weather unavailable");
     console.warn("Weather error:", error);
   }
 }
